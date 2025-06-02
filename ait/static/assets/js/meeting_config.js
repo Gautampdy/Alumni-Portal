@@ -1,0 +1,2 @@
+// Auth token will be used to generate a meeting and connect to it
+const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhcGlrZXkiOiJiOWI0MTcxZi1iNzdjLTQ1ZmEtYjM4My01ZTNiODBlNzM4ZjAiLCJwZXJtaXNzaW9ucyI6WyJhbGxvd19qb2luIl0sImlhdCI6MTc0NTY2MzgyOCwiZXhwIjoxNzQ4MjU1ODI4fQ.nrmV-4upfT6jXqKseY_-im9vs6PDfYTp7q4gLK1y0fE";

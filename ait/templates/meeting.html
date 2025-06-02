@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Video Meeting App</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background-color: #f5f5f5;
+      }
+      
+      #join-screen {
+        max-width: 500px;
+        margin: 50px auto;
+        padding: 20px;
+        background-color: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        text-align: center;
+      }
+      
+      #textDiv {
+        text-align: center;
+        margin: 20px 0;
+        font-size: 18px;
+        color: #666;
+      }
+      
+      #grid-screen {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      
+      #meetingIdHeading {
+        background-color: #f0f0f0;
+        padding: 10px;
+        border-radius: 5px;
+        margin-bottom: 15px;
+      }
+      
+      button {
+        background-color: #4285f4;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        margin: 5px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      
+      button:hover {
+        background-color: #3367d6;
+      }
+      
+      input {
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 16px;
+        margin: 10px;
+        width: 60%;
+      }
+      
+      .controls {
+        margin: 15px 0;
+        padding: 10px;
+        background-color: #f9f9f9;
+        border-radius: 5px;
+      }
+      
+      #videoContainer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      
+      .video-frame {
+        background-color: #333;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="join-screen">
+      <h2>Video Meeting</h2>
+      <!-- Create new Meeting Button -->
+      <button id="createMeetingBtn">Create New Meeting</button>
+      <p>OR</p>
+      <!-- Join existing Meeting -->
+      <input type="text" id="meetingIdTxt" placeholder="Enter Meeting ID" />
+      <button id="joinBtn">Join Meeting</button>
+    </div>
+
+    <!-- for Managing meeting status -->
+    <div id="textDiv"></div>
+
+    <div id="grid-screen" style="display: none">
+      <!-- To Display MeetingId -->
+      <h3 id="meetingIdHeading"></h3>
+
+      <!-- Controllers -->
+      <div class="controls">
+        <button id="toggleMicBtn">Mute Mic</button>
+        <button id="toggleWebCamBtn">Turn Off Camera</button>
+        <button id="leaveBtn">Leave Meeting</button>
+      </div>
+
+      <!-- render Video -->
+      <div id="videoContainer"></div>
+    </div>
+
+    <!-- Add VideoSDK script - Updated to version 0.1.6 -->
+    <script src="https://sdk.videosdk.live/js-sdk/0.1.6/videosdk.js"></script>
+    <script src="../static/assets/js/meeting_config.js"></script>
+    <script src="../static/assets/js/meeting.js"></script>
+  </body>
+</html>

@@ -1,0 +1,335 @@
+{% extends './layout/base.html' %}
+
+{% block content %}
+<style>
+    .user-list {
+        max-height: 400px;
+        overflow-y: auto;
+        border-right: 1px solid #ddd;
+    }
+
+    .user-item {
+        cursor: pointer;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .user-item img {
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        margin-right: 10px;
+    }
+
+    .user-item:hover {
+        background-color: #f9f9f9;
+    }
+
+    .chat-panel {
+        display: none;
+    }
+
+    .active-chat {
+        display: block;
+    }
+
+    .message {
+        margin: 5px 0;
+        padding: 8px 12px;
+        border-radius: 10px;
+        max-width: 75%;
+    }
+
+    .sent {
+        background-color: #d1e7dd;
+        align-self: flex-end;
+        text-align: right;
+    }
+
+    .received {
+        background-color: #f8d7da;
+        align-self: flex-start;
+        text-align: left;
+    }
+
+    #messages {
+        display: flex;
+        flex-direction: column;
+        height: 400px;
+        overflow-y: auto;
+    }
+
+    #btn-meet {
+        background-color: grey;
+        border-radius: 5px;
+        margin: 10px;
+    }
+
+    .no-users-message {
+        color: #666;
+        font-style: italic;
+        padding: 10px;
+    }
+
+    .message a {
+        color: #007bff;
+        text-decoration: none;
+    }
+
+    .message a:hover {
+        text-decoration: underline;
+    }
+
+    .btn-meet {
+  display: inline-block;
+  padding: 12px 28px;
+  background-color: #0d0d0d;
+  color: white;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  text-decoration: none;
+  border: 0.5px solid #00f9ff;
+  border-radius: 10px;
+  position: relative;
+  z-index: 0;
+  transition: 0.3s ease;
+  box-shadow: 0 0 0 transparent;
+}
+
+.btn-meet:hover {
+  color: #0d0d0d;
+  background-color: #00f9ff;
+  box-shadow: 0 0 8px #00f9ff, 0 0 16px #00f9ff, 0 0 32px #00f9ff;
+  border-color: #00f9ff;
+}
+  .input-group {
+        display: flex;
+        align-items: center;
+    }
+
+  .input-group .form-control {
+        border-radius: 0.25rem 0 0 0.25rem;
+    }
+
+</style>
+
+<main id="main" class="main">
+    <section class="section dashboard">
+        <div class="row">
+            <div class="col-lg-4 user-list">
+                <h5 class="p-3">Users</h5>
+                <div id="userList">
+                    {% if all_users %}
+                        {% for user in all_users %}
+                        <div class="user-item" onclick="openChat('{{ user.username }}')">
+                            <img src="{{ user.profile_url or url_for('static', filename='profile_pic/default.jpeg') }}" alt="Profile">
+                            <span>{{ user.username }}</span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="no-users-message">No users available for chatting.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-lg-8 chat-panel" id="chatPanel">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 id="chatWith">Chat</h5>
+                    </div>
+                    <div class="card-body" id="messages"></div>
+                    <div class="card-footer">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="messageInput" placeholder="Type message">
+                            <div class="input-group-append">
+                                <!-- File Upload Button -->
+                                <label for="fileInput" class="btn btn-secondary" style="margin: 0;">
+                                    <i class="fas fa-paperclip"></i> <!-- Font Awesome icon for attachment -->
+                                </label>
+                                <input type="file" id="fileInput" style="display: none;" onchange="handleFileUpload()">
+                            </div>
+                            <a class="btn-meet" id="btn-meet" href="{{ url_for('meeting.meeting' ) }}" target="_blank">Meeting</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="https://cdn.socket.io/4.3.2/socket.io.min.js"></script>
+<script>
+    const socket = io.connect('http://localhost:5000/onechat');
+    let currentChatUser = null;
+    const currentUser = '{{ current_user.username }}';
+
+    // Function to get file emoji based on file extension
+    function getFileEmoji(filename) {
+        const extension = filename.split('.').pop().toLowerCase();
+        switch (extension) {
+            case 'pdf':
+                return '📄'; // PDF file
+            case 'jpg':
+            case 'jpeg':
+            case 'png':
+            case 'gif':
+                return '🖼️'; // Image file
+            case 'doc':
+            case 'docx':
+                return '📝'; // Word document
+            case 'xls':
+            case 'xlsx':
+                return '📊'; // Excel file
+            case 'ppt':
+            case 'pptx':
+                return '📑'; // PowerPoint file
+            case 'zip':
+            case 'rar':
+                return '📦'; // Compressed file
+            default:
+                return '📁'; // Default file emoji
+        }
+    }
+
+    function openChat(username) {
+        if (currentChatUser !== username) {
+            currentChatUser = username;
+            document.getElementById('chatPanel').classList.add('active-chat');
+            document.getElementById('chatWith').innerText = 'Chat with ' + username;
+            document.getElementById('messages').innerHTML = '';
+
+            fetchMessages(username);
+
+            // Join the chat room
+            const room = [currentUser, username].sort().join('_');
+            console.log(`Joining room: ${room}`);  // Debugging
+            socket.emit('join', { room: room });
+        }
+    }
+
+    function fetchMessages(username) {
+        fetch(`/onechat/fetch/${username}`)
+            .then(response => response.json())
+            .then(data => {
+                data.messages.forEach(msg => {
+                    displayMessage(msg);
+                });
+                scrollToBottom();
+            });
+    }
+
+    const messageInput = document.getElementById('messageInput');
+    messageInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && currentChatUser) {
+            const messageText = messageInput.value.trim();
+            if (messageText) {
+                sendMessage(currentChatUser, messageText);
+                messageInput.value = '';
+            }
+        }
+    });
+
+    function sendMessage(recipient, message) {
+        fetch('/onechat/send', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ recipient, message })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.new_message) {
+                displayMessage(data.new_message);
+                scrollToBottom();
+            }
+        });
+    }
+
+    function handleFileUpload() {
+        const fileInput = document.getElementById('fileInput');
+        const file = fileInput.files[0];
+
+        if (!file) {
+            alert('Please select a file to upload.');
+            return;
+        }
+
+        // file size only 10 MB max.
+        const maxSize = 10 * 1024 * 1024; // 10MB
+        if (file.size > maxSize) {
+            alert('File size exceeds the limit of 10MB.');
+            return;
+        }
+
+        // Create a FormData object to send the file
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('recipient', currentChatUser);
+
+        // Send the file to the server
+        fetch('/onechat/upload', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                alert(data.error);
+            } else {
+                // Display the file link in the chat
+                const fileLink = `<a href="${data.file_url}" target="_blank">${file.name}</a>`;
+                const message = {
+                    sender: currentUser,
+                    recipient: currentChatUser,
+                    message: fileLink,
+                    timestamp: new Date().toISOString()
+                };
+                displayMessage(message);
+                scrollToBottom();
+
+                // Broadcast the file link to the chat room
+                socket.emit('receive', message);
+            }
+        })
+        .catch(error => {
+            console.error('Error uploading file:', error);
+            alert('Failed to upload file. Please try again.');
+        });
+    }
+
+    socket.on('receive', (msg) => {
+        console.log("Received message:", msg);  // Debugging
+        if (msg.sender === currentChatUser || msg.recipient === currentUser) {
+            displayMessage(msg);
+            scrollToBottom();
+        }
+    });
+
+    function displayMessage(msg) {
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('message', msg.sender === currentUser ? 'sent' : 'received');
+
+        // Check if the message is a file link
+        if (msg.message.startsWith('<a')) {
+            // Extract the file name from the link
+            const fileName = msg.message.match(/>(.*?)</)[1];
+            const fileEmoji = getFileEmoji(fileName); // Get the file emoji
+            messageElement.innerHTML = `${fileEmoji} ${msg.message}`; // Render as HTML with emoji
+        } else {
+            messageElement.innerText = `${msg.sender}: ${msg.message}`; // Render as plain text
+        }
+
+        document.getElementById('messages').appendChild(messageElement);
+    }
+
+    function scrollToBottom() {
+        const messagesDiv = document.getElementById('messages');
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+</script>
+{% endblock content %}

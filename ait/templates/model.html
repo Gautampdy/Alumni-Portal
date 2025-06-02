@@ -1,0 +1,330 @@
+{% extends './layout/base.html' %}
+
+{% block content %}
+<style>
+    .container {
+        max-width: 800px;
+        margin: 0 auto;
+        text-align: center;
+        padding: 20px;
+    }
+
+    .profile-card {
+        border: 1px solid #ddd;
+        padding: 20px;
+        margin: 15px 0;
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        text-align: left;
+        background-color: white;
+    }
+
+    button {
+        background: #007bff;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: background-color 0.3s;
+    }
+
+    button:hover {
+        background: #0056b3;
+    }
+
+    .loading {
+        margin: 20px 0;
+        font-weight: bold;
+        color: #007bff;
+        font-size: 16px;
+    }
+
+    .cooldown-container {
+        background-color: #fff8e1;
+        border-left: 4px solid #ffc107;
+        padding: 15px;
+        margin: 20px 0;
+        border-radius: 5px;
+        text-align: left;
+    }
+
+    .cooldown-message {
+        color: #ff6d00;
+        font-weight: bold;
+        font-size: 16px;
+        margin-bottom: 10px;
+    }
+
+    .cooldown-timer {
+        color: #ff6d00;
+        font-size: 24px;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+
+    .chat-button {
+        background: #28a745;
+        margin-left: 10px;
+    }
+
+    .chat-button:hover {
+        background: #218838;
+    }
+
+    #student_name {
+        padding: 10px;
+        width: 70%;
+        margin: 10px 0;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+    }
+
+    .match-title {
+        color: #2c3e50;
+        margin: 20px 0 10px;
+    }
+
+    .no-results {
+        color: #7f8c8d;
+        font-style: italic;
+    }
+
+    .actions {
+        margin-top: 15px;
+    }
+
+    .progress-container {
+        width: 100%;
+        background-color: #e0e0e0;
+        border-radius: 5px;
+        margin: 15px 0;
+    }
+
+    .progress-bar {
+        height: 10px;
+        background-color: #4CAF50;
+        border-radius: 5px;
+        width: 0%;
+        transition: width 0.5s ease-in-out;
+    }
+
+    .match-highlight {
+        background-color: #e8f5e9;
+        padding: 8px;
+        border-radius: 4px;
+        color: #2e7d32;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+
+    .error-message {
+        color: #dc3545;
+        font-weight: bold;
+        padding: 10px;
+        border-radius: 5px;
+        background-color: #f8d7da;
+        margin: 10px 0;
+    }
+
+    .profile-img {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin-bottom: 15px;
+    }
+</style>
+
+<main id="main" class="main">
+    <section class="section dashboard">
+        <div class="container">
+            <h1 style="color: #2c3e50; margin-bottom: 30px;">Alumni Buddy Matching System</h1>
+            <form id="recommendForm">
+                <label for="student_name" style="display: block; margin-bottom: 5px; font-weight: bold;">Your Name:</label>
+                <input type="text" id="student_name" name="student_name" value="{{ user_data.name }}" required readonly>
+                <button type="submit" style="margin-top: 15px; padding: 12px 25px;">
+                    <i class="fas fa-search" style="margin-right: 5px;"></i> Find My Alumni Buddy
+                </button>
+            </form>
+            <p id="loadingText" class="loading" style="display: none;">
+                <i class="fas fa-spinner fa-spin" style="margin-right: 5px;"></i> Finding your perfect alumni match...
+            </p>
+            <div id="output"></div>
+        </div>
+    </section>
+</main>
+
+<script>
+    document.getElementById("recommendForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const studentName = document.getElementById("student_name").value.trim();
+        const output = document.getElementById("output");
+        const loadingText = document.getElementById("loadingText");
+
+        console.log("Attempting to match for:", studentName);
+
+        // Clear previous output
+        output.innerHTML = "";
+        output.style.display = "block";
+
+        if (studentName === "") {
+            output.innerHTML = `<p style="color: red;">Please enter a valid student name.</p>`;
+            return;
+        }
+
+        // Show loading text
+        loadingText.style.display = "block";
+
+        try {
+            console.log("Sending request to server...");
+            const response = await fetch("/model/recommend", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                body: JSON.stringify({
+                    student_name: studentName
+                })
+            });
+
+            console.log("Received response, status:", response.status);
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => null);
+                console.error("Error details:", errorData);
+                throw new Error(errorData?.error || "Server returned an error");
+            }
+
+            const result = await response.json();
+            console.log("Full response:", result);
+
+            loadingText.style.display = "none";
+
+            if (result.status === "cooldown") {
+                output.innerHTML = `
+                    <div class="cooldown-container">
+                        <p class="cooldown-message">
+                            <i class="fas fa-clock"></i> ${result.message}
+                        </p>
+                        <div class="progress-container">
+                            <div class="progress-bar" id="cooldownProgress"></div>
+                        </div>
+                        <p class="cooldown-timer">
+                            <i class="fas fa-hourglass-half"></i>
+                            Time remaining: <span id="cooldownTimer">${formatTimeRemaining(result.remaining_time)}</span>
+                        </p>
+                        <h3 class="match-title">Your Previous Match:</h3>
+                    </div>
+                `;
+                startCountdown(result.remaining_time);
+
+                if (result.previous_matches?.length) {
+                    result.previous_matches.forEach(alumni => {
+                        output.appendChild(createMatchCard(alumni));
+                    });
+                }
+            }
+            else if (result.status === "success") {
+                output.innerHTML = `<h3 class="match-title">Your New Alumni Buddy Match:</h3>`;
+
+                if (result.matches.length === 0) {
+                    output.innerHTML += `<p class="no-results">No recommendations found.</p>`;
+                } else {
+                    result.matches.forEach(match => {
+                        output.appendChild(createMatchCard(match));
+                    });
+                }
+            }
+
+        } catch (error) {
+            console.error("Fetch error:", error);
+            loadingText.style.display = "none";
+            output.innerHTML = `
+                <div class="error-message">
+                    <p><i class="fas fa-exclamation-triangle"></i> ${error.message || "Failed to fetch recommendations"}</p>
+                </div>
+            `;
+        }
+    });
+
+    function formatTimeRemaining(remaining) {
+        let text = "";
+        if (remaining.days > 0) text += `${remaining.days} day${remaining.days !== 1 ? 's' : ''} `;
+        text += `${remaining.hours} hour${remaining.hours !== 1 ? 's' : ''}`;
+        return text;
+    }
+
+    function createMatchCard(alumni) {
+        const card = document.createElement("div");
+        card.className = "profile-card";
+        card.innerHTML = `
+<!--            <img src="${alumni.profile_pic || '/static/default_profile.jpg'}" alt="${alumni.name}" class="profile-img">-->
+            <h3>${alumni.name}</h3>
+            <p><b><i class="fas fa-briefcase"></i> Industry:</b> ${alumni.industry}</p>
+            <p><b><i class="fas fa-code"></i> Skills:</b> ${alumni.skills}</p>
+<!--            ${alumni.matched_skills ? `<p class="match-highlight"><b>Matched Skills:</b> ${alumni.matched_skills}</p>` : ''}-->
+            <p><b><i class="fas fa-map-marker-alt"></i> Location:</b> ${alumni.location}</p>
+<!--            ${alumni.match_details?.match_percentage ? `<p><b><i class="fas fa-star"></i> Match Score:</b> ${alumni.match_details.match_percentage}</p>` : ''}-->
+            <div class="actions">
+                <button onclick="redirectToProfile('${alumni.role}', '${alumni.username}')">
+                    <i class="fas fa-user"></i> View Profile
+                </button>
+                <button class="chat-button" onclick="startChat('${alumni.username}')">
+                    <i class="fas fa-comments"></i> Start Chat
+                </button>
+            </div>
+        `;
+        return card;
+    }
+
+    function startChat(username) {
+        window.location.href = `/onechat/${username}`;
+    }
+
+    function startCountdown(remainingTime) {
+        const totalSeconds = (remainingTime.days * 24 * 60 * 60) + (remainingTime.hours * 60 * 60);
+        let secondsRemaining = totalSeconds;
+        const timerElement = document.getElementById("cooldownTimer");
+        const progressBar = document.getElementById("cooldownProgress");
+
+        const countdownInterval = setInterval(() => {
+            secondsRemaining--;
+
+            if (secondsRemaining <= 0) {
+                clearInterval(countdownInterval);
+                timerElement.textContent = "Ready for new match!";
+                progressBar.style.width = "100%";
+                return;
+            }
+
+            const progressPercent = ((totalSeconds - secondsRemaining) / totalSeconds) * 100;
+            progressBar.style.width = `${progressPercent}%`;
+
+            const days = Math.floor(secondsRemaining / (24 * 60 * 60));
+            const hours = Math.floor((secondsRemaining % (24 * 60 * 60)) / (60 * 60));
+
+            let displayText = "";
+            if (days > 0) displayText += `${days} day${days !== 1 ? 's' : ''} `;
+            displayText += `${hours} hour${hours !== 1 ? 's' : ''}`;
+
+            timerElement.textContent = displayText;
+        }, 1000);
+    }
+
+    function redirectToProfile(role, username) {
+        if (!role || !username) {
+            console.error("Role or username is undefined:", role, username);
+            return;
+        }
+        window.location.href = `/user/${role}/${username}`;
+    }
+</script>
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+{% endblock content %}
